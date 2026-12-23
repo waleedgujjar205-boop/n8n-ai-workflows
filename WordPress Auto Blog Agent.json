@@ -1,0 +1,379 @@
+{
+  "name": "WordPress Auto Blog Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "bdd1d064-7531-46ce-a49b-e7eca3fe2ddd",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -32,
+        0
+      ],
+      "notes": "Har 24 ghante mein automatically workflow start hoga. Aap time change kar sakte hain Settings mein."
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        }
+      },
+      "id": "c3dcdb2b-f1bd-452d-b7d0-c61805f1a54c",
+      "name": "Read Keywords from Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [
+        192,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "gnJ4Z0kuVNwSooAy",
+          "name": "Google Sheets account 6"
+        }
+      },
+      "notes": "Google Sheet se sirf woh rows padhega jahan Status column EMPTY ho. Matlab naye/pending keywords. Aapki sheet mein columns hone chahiye: Keyword, Status, Published_URL, Published_Date"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "1ba0ea88-97b4-473b-9367-aacfe8f037b4",
+      "name": "Process One by One",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        400,
+        0
+      ],
+      "notes": "Ek ek keyword ko alag process karta hai taake koi error aaye toh sirf ek article fail ho, baaki sab theek rahein."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Gemini ka response parse karna\nconst rawResponse = $input.item.json.content || $input.item.json.text || '';\n\n// Clean the response - remove markdown code blocks if present\nlet cleanJson = rawResponse\n  .replace(/```json\\n?/gi, '')\n  .replace(/```\\n?/gi, '')\n  .trim();\n\n// Parse JSON\nlet parsed;\ntry {\n  parsed = JSON.parse(cleanJson);\n} catch(e) {\n  // Try to extract JSON from response\n  const jsonMatch = cleanJson.match(/\\{[\\s\\S]*\\}/);\n  if (jsonMatch) {\n    parsed = JSON.parse(jsonMatch[0]);\n  } else {\n    throw new Error('Could not parse Gemini response: ' + cleanJson.substring(0, 200));\n  }\n}\n\n// Get the original keyword row data\nconst keywordData = $('Process One by One').item.json;\n\nreturn {\n  // Article data from Gemini\n  title: parsed.title || '',\n  slug: parsed.slug || '',\n  meta_description: parsed.meta_description || '',\n  focus_keyword: parsed.focus_keyword || keywordData.Keyword || '',\n  tags: parsed.tags || [],\n  categories: parsed.categories || ['Tech'],\n  image_prompt: parsed.image_prompt || parsed.title || '',\n  article_html: parsed.article_html || '',\n  \n  // Original sheet data for later update\n  row_number: keywordData.row_number || keywordData._rowNumber || 2,\n  original_keyword: keywordData.Keyword || ''\n};"
+      },
+      "id": "6a7070dd-7f4f-4b6f-800e-372ea1907afc",
+      "name": "Parse Article Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        -16
+      ],
+      "notes": "Gemini ke JSON response ko clean karke alag alag variables mein dalta hai. Agar Gemini ne markdown backticks lagaye toh woh bhi remove karta hai. Error handling bhi hai."
+    },
+    {
+      "parameters": {
+        "url": "=https://image.pollinations.ai/prompt/{{ encodeURIComponent($json.image_prompt + ', professional blog featured image, high quality, 16:9 aspect ratio, no text, no watermark') }}?width=1200&height=630&seed={{ Math.floor(Math.random() * 10000) }}&nologo=true",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "00e3017d-cafc-4fde-b802-eedb4b6c6dff",
+      "name": "Generate Featured Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1136,
+        0
+      ],
+      "notes": "Pollinations.ai se FREE AI image generate karta hai. Koi API key nahi chahiye! Image 1200x630 pixels mein banta hai jo featured image ke liye perfect size hai. Image prompt article ke topic se related hota hai."
+    },
+    {
+      "parameters": {
+        "resource": "media"
+      },
+      "id": "e8cd39f8-8173-4c09-949b-e241b79719f8",
+      "name": "Upload Image to WordPress",
+      "type": "n8n-nodes-base.wordpress",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        0
+      ],
+      "notes": "Generate ki hui image WordPress Media Library mein upload karta hai. Alt text mein focus keyword dalta hai (SEO ke liye important!). Response mein image ka ID milta hai jo agle node mein use hoga featured image set karne ke liye."
+    },
+    {
+      "parameters": {
+        "title": "={{ $('Parse Article Data').item.json.title }}",
+        "additionalFields": {
+          "slug": "={{ $('Parse Article Data').item.json.slug }}",
+          "categories": "={{ $('Parse Article Data').item.json.categories.join(',') }}",
+          "tags": "={{ $('Parse Article Data').item.json.tags.join(',') }}"
+        }
+      },
+      "id": "4499ef56-146b-43b5-9d72-8cf6ef8ae056",
+      "name": "Publish WordPress Post",
+      "type": "n8n-nodes-base.wordpress",
+      "typeVersion": 1,
+      "position": [
+        1568,
+        0
+      ],
+      "notes": "WordPress par poora article publish karta hai. Saath mein: featured image set karta hai, Rank Math SEO meta data dalta hai, Yoast SEO meta bhi dalta hai, tags aur categories set karta hai. Post directly PUBLISHED hoti hai (draft bhi kar sakte hain status change karke)."
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Parse Article Data').item.json.row_number }}",
+            "Status": "Published",
+            "Published_URL": "={{ $json.link }}",
+            "Published_Date": "={{ new Date().toLocaleDateString('en-PK', {timeZone: 'Asia/Karachi'}) }}",
+            "Article_Title": "={{ $('Parse Article Data').item.json.title }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "49efccbb-1ee5-4bd7-bd7a-310a1117d949",
+      "name": "Update Sheet - Mark Done",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [
+        1760,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "gnJ4Z0kuVNwSooAy",
+          "name": "Google Sheets account 6"
+        }
+      },
+      "notes": "Kaam complete hone ke baad Google Sheet mein update karta hai: Status = Published, Published URL, Date aur Article Title. Is tarah aap track kar sakte hain kaunse keywords done hain aur unke blog links bhi sheet mein hote hain."
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Process One by One').item.json.row_number || $('Process One by One').item.json._rowNumber }}",
+            "Status": "=ERROR: {{ $json.message || 'Unknown error' }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "1f839285-2b9d-440f-8dca-40ff637b84c8",
+      "name": "Mark Error in Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [
+        1760,
+        208
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "gnJ4Z0kuVNwSooAy",
+          "name": "Google Sheets account 6"
+        }
+      },
+      "notes": "Agar kisi keyword ke liye koi error aaye toh Sheet mein ERROR likh deta hai taake aap baad mein manually check kar sakein. Is tarah ek error ki wajah se poora workflow nahi rukta."
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        640,
+        -32
+      ],
+      "id": "aac5adc1-0945-4671-85af-2476a7008e0d",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        560,
+        176
+      ],
+      "id": "c8b154e7-02db-421c-af23-ede8ac74f536",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "Q9td80s3n7dmoYPw",
+          "name": "Groq account 3"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Keywords from Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Keywords from Sheet": {
+      "main": [
+        [
+          {
+            "node": "Process One by One",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Article Data": {
+      "main": [
+        [
+          {
+            "node": "Generate Featured Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Featured Image": {
+      "main": [
+        [
+          {
+            "node": "Upload Image to WordPress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Image to WordPress": {
+      "main": [
+        [
+          {
+            "node": "Publish WordPress Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish WordPress Post": {
+      "main": [
+        [
+          {
+            "node": "Update Sheet - Mark Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process One by One": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse Article Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "30801091-f238-449d-ab7f-fd06711fd2fc",
+  "meta": {
+    "instanceId": "78cdaf44420c2944be80292f9cce6229cf807882e071c8e40d9b33956343676e"
+  },
+  "nodeGroups": [],
+  "id": "1ODWL1HfGKWLBtrm",
+  "tags": [
+    {
+      "updatedAt": "2026-06-12T09:40:52.494Z",
+      "createdAt": "2026-06-12T09:40:52.494Z",
+      "id": "Z2uDLkdHSMsTmrgA",
+      "name": "SEO Blog Agent"
+    },
+    {
+      "updatedAt": "2026-06-12T09:40:52.469Z",
+      "createdAt": "2026-06-12T09:40:52.469Z",
+      "id": "zIPpQJhfNFBqLcOF",
+      "name": "WordPress Automation"
+    }
+  ]
+}
