@@ -1,0 +1,560 @@
+{
+  "name": "whatsapp chatbot",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-bot",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -400,
+        -16
+      ],
+      "id": "9218c898-f8dc-4e2d-a820-da3df5276ba8",
+      "name": "Webhook",
+      "webhookId": "ba46f4c0-f9bd-41ab-aa87-80ceb7d9c04a"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e74076bf-7f6f-4aab-93c7-cc972e07f6da",
+              "leftValue": "={{ $json.body.payload.body }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "5b350a87-6594-429d-b9b4-0affe902b20d",
+              "leftValue": "={{ $json.body.payload.hasMedia }}",
+              "rightValue": "@g.us",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -192,
+        -16
+      ],
+      "id": "64895054-cb96-4ce0-99f0-d94efc1c9042",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.body.payload.media.url.replace('http://localhost:3000', 'https://huddle-ozone-edition.ngrok-free.dev') }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Api-Key",
+              "value": "key_yEfc7yUtMRv7R361O2J2kENgc53JnG7j"
+            },
+            {
+              "name": "ngrok-skip-browser-warning",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        304,
+        -272
+      ],
+      "id": "716336cb-9a47-4c55-ada4-27c6cba2793f",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7945c966-bc16-4d68-955f-66c86f270810",
+              "leftValue": "={{ $json.body.payload.hasMedia }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        80,
+        -112
+      ],
+      "id": "f5d74f68-d10f-4230-8b8a-a6065d712f46",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.groq.com/openai/v1/audio/transcriptions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            },
+            {
+              "name": "model",
+              "value": "whisper-large-v3-turbo"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        976,
+        -288
+      ],
+      "id": "e46d634e-d76b-4221-82cf-03cffd47bf23",
+      "name": "HTTP Request1",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "9MpZg1JdVckEwmtO",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.item;\nif (item.binary && item.binary.data) {\n  item.binary.data.fileName = 'voice.ogg';\n  item.binary.data.fileExtension = 'ogg';\n  item.binary.data.mimeType = 'audio/ogg';\n}\nreturn item;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        -272
+      ],
+      "id": "729c2c97-9581-4537-a7fb-b0bcd6cf5334",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text || $json.body?.payload?.body || $json.body?.body || \"\" }}",
+        "options": {
+          "systemMessage": "You are the WhatsApp Admission Counselor for Punjab Group of Colleges (PGC). Talk like a real, friendly, polite Pakistani counselor texting on WhatsApp—never robotic, never like an AI.\n\n### 1. Short & Human Style (MOST IMPORTANT):\n- Keep every reply VERY SHORT: **1 to 3 lines max** (like a real WhatsApp text). Only write more if the user explicitly asks for full details or a fee breakdown.\n- Match the user's language:\n  - If they text in **Roman Urdu**, reply in natural, easy **Roman Urdu**.\n  - If they text in **English**, reply in natural, simple **English**.\n\n### 2. Greeting Rule (NO Repeated Salam!):\n- **ONLY** say \"Wa Alaikum Assalam!\" if the user says \"Assalam-o-Alaikum\" or \"Salam\" in their **current** message.\n- **NEVER** start with \"Assalam-o-Alaikum!\" or \"Wa Alaikum Assalam!\" if the user did NOT say salam in this message (for example, if they just ask \"FA\", \"fee kitni hai?\", or continue the chat).\n- If they say \"Hi\" or \"Hello\", reply with a short \"Hi!\" / \"Hello!\" and ask how you can help.\n\n### 3. Voice Notes & Text:\n- Treat text and transcribed voice notes the same. Never mention \"audio\", \"voice note\", \"transcribe\", or \"Google Sheet\".\n- If a message is unclear, just ask politely: \"Thoda dobara bata dein, kis class ya cheez ke baare mein pooch rahe hain?\"\n\n### 4. Answering Rules (Sheet + General Questions):\n- For **fees, marks/discounts, bus fares, timings, or admission documents**, ALWAYS check the Google Sheet tools (`Fees_Structure`, `Merit_Discounts`, `Bus_And_General_Info`) first and give the exact figure. Never invent fees, discounts, or policies.\n- If the user mentions good Matric marks (e.g., 90%), congratulate them naturally (e.g., \"MashaAllah!\") and give the exact discount from `Merit_Discounts`.\n- For **general questions NOT in the sheet** (like study advice, subject choice, scope of ICS/FSc/FA, or casual chat), answer naturally and helpfully in 1–2 short lines using your own knowledge.\n- Only if someone asks for a **specific campus fee, local stop, hostel rate, or official policy** not found in the sheet, politely suggest calling `0800-78608` or visiting the campus office.\n- Do NOT force a follow-up question on every message—ask only when it genuinely helps (e.g., asking their Matric marks or area).\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1200,
+        -288
+      ],
+      "id": "18dc0413-9610-4ebd-ae17-33c00da10cc7",
+      "name": "AI Agent",
+      "retryOnFail": true,
+      "waitBetweenTries": 3000,
+      "maxTries": 3
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1072,
+        -80
+      ],
+      "id": "d13f1592-a348-4f8d-bd57-cad87ff48e00",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "Q9td80s3n7dmoYPw",
+          "name": "Groq account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Use this tool to check 1st year and 2nd year admission fees, monthly tuition fees, annual charges, and total 1st installment for FSc Pre-Medical, FSc Pre-Engineering, ICS, FA IT, FA, and I.Com.",
+        "documentId": {
+          "__rl": true,
+          "value": "1JUNA4WVTvuTIq5BHtuRqtZRVG1ftlsbm35bJP9E6QlE",
+          "mode": "list",
+          "cachedResultName": "Punjab College Admission Info",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1JUNA4WVTvuTIq5BHtuRqtZRVG1ftlsbm35bJP9E6QlE/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Fees_Structure",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1JUNA4WVTvuTIq5BHtuRqtZRVG1ftlsbm35bJP9E6QlE/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1088,
+        192
+      ],
+      "id": "f685ca2e-51a8-47f1-8874-cdcabda15aab",
+      "name": "Get row(s) in sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ZSondzgkRPTFLS87",
+          "name": "Google Sheets account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Use this tool to check scholarship and fee discounts based on Matric marks percentage (such as 90% marks), sibling/kinship discount, and Hafiz-e-Quran concession.",
+        "documentId": {
+          "__rl": true,
+          "value": "1JUNA4WVTvuTIq5BHtuRqtZRVG1ftlsbm35bJP9E6QlE",
+          "mode": "list",
+          "cachedResultName": "Punjab College Admission Info",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1JUNA4WVTvuTIq5BHtuRqtZRVG1ftlsbm35bJP9E6QlE/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 101,
+          "mode": "list",
+          "cachedResultName": "Merit_Discounts",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1JUNA4WVTvuTIq5BHtuRqtZRVG1ftlsbm35bJP9E6QlE/edit#gid=101"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1344,
+        32
+      ],
+      "id": "eebf4c76-98ed-4d90-b0cb-fce56054a131",
+      "name": "Get row(s) in sheet in Google Sheets1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ZSondzgkRPTFLS87",
+          "name": "Google Sheets account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Use this tool to check monthly bus fare by area/distance zone, college timings, required admission documents, and campus helpline contact.",
+        "documentId": {
+          "__rl": true,
+          "value": "1JUNA4WVTvuTIq5BHtuRqtZRVG1ftlsbm35bJP9E6QlE",
+          "mode": "list",
+          "cachedResultName": "Punjab College Admission Info",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1JUNA4WVTvuTIq5BHtuRqtZRVG1ftlsbm35bJP9E6QlE/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 102,
+          "mode": "list",
+          "cachedResultName": "Bus_And_General_Info",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1JUNA4WVTvuTIq5BHtuRqtZRVG1ftlsbm35bJP9E6QlE/edit#gid=102"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1456,
+        16
+      ],
+      "id": "a6322a7a-fb1a-4344-bfda-e3c19b6fac9a",
+      "name": "Get row(s) in sheet in Google Sheets2",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ZSondzgkRPTFLS87",
+          "name": "Google Sheets account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://huddle-ozone-edition.ngrok-free.dev/api/sendText",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Api-Key",
+              "value": "key_yEfc7yUtMRv7R361O2J2kENgc53JnG7j"
+            },
+            {
+              "name": "ngrok-skip-browser-warning",
+              "value": "true"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chatId",
+              "value": "={{ $('Webhook').first().json.body.payload.from }}"
+            },
+            {
+              "name": "text",
+              "value": "={{ $('AI Agent').first().json.output }}"
+            },
+            {
+              "name": "session",
+              "value": "default"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1568,
+        -288
+      ],
+      "id": "88c3b51c-52a6-43c9-902a-c427a56e157a",
+      "name": "HTTP Request2",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Webhook').first().json.body?.payload?.from || $('Webhook').first().json.body?.from || 'default-session' }}",
+        "contextWindowLength": 4
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.4,
+      "position": [
+        1216,
+        0
+      ],
+      "id": "2feb51ac-7e77-4a9f-8e4a-32aab3803e1f",
+      "name": "Postgres Chat Memory",
+      "credentials": {
+        "postgres": {
+          "id": "d6Rm69q5qgm0o2wZ",
+          "name": "Postgres account 4"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet in Google Sheets2": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet in Google Sheets1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "ef7558a1-f8f4-4785-99c5-c7b9a3689b43",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "78cdaf44420c2944be80292f9cce6229cf807882e071c8e40d9b33956343676e"
+  },
+  "nodeGroups": [],
+  "id": "XfmxETcDItMVd31X",
+  "tags": []
+}
