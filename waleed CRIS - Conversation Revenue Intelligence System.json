@@ -1,0 +1,645 @@
+{
+  "name": "waleed CRIS - Conversation Revenue Intelligence System",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cris-whatsapp",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "864632e8-7700-46a7-9883-2d679e3c179e",
+      "name": "WhatsApp Webhook (Evolutio)",
+      "type": "n8n-nodes-base.webhook",
+      "position": [
+        -1984,
+        -96
+      ],
+      "typeVersion": 2.1,
+      "webhookId": "32022cc6-5b0b-40a1-8bb0-0f1b492ab0af",
+      "notes": "Evolutio WhatsApp webhook yahan connect karo. Settings > API > Webhook URL copy karke Evolutio dashboard mein paste karo."
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "ba05620e-f073-4490-b088-0a962e2934f5",
+      "name": "Email Webhook (Gmail/IMAP)",
+      "type": "n8n-nodes-base.emailReadImap",
+      "position": [
+        -1984,
+        48
+      ],
+      "typeVersion": 2.1,
+      "credentials": {
+        "imap": {
+          "id": "Ag1XH3SFfa4dqXJH",
+          "name": "IMAP account 3"
+        }
+      },
+      "notes": "Gmail ya koi bhi email IMAP se connect karo."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "field_msg_id",
+              "name": "message_id",
+              "value": "={{ $json.messageId ?? $json.id ?? $now.toMillis() }}",
+              "type": "string"
+            },
+            {
+              "id": "field_channel",
+              "name": "channel",
+              "value": "={{ $json.from ? 'whatsapp' : 'email' }}",
+              "type": "string"
+            },
+            {
+              "id": "field_content",
+              "name": "content",
+              "value": "={{ $json.body ?? $json.text ?? $json.message ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "field_sender",
+              "name": "sender",
+              "value": "={{ $json.from ?? $json.sender ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "field_timestamp",
+              "name": "timestamp",
+              "value": "={{ $now }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "14787db6-4464-4deb-9417-aeb31bdd0d44",
+      "name": "Normalize Message",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        -1776,
+        -32
+      ],
+      "typeVersion": 3.4,
+      "notes": "Har channel ka message ek format mein convert karta hai."
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "CREATE TABLE IF NOT EXISTS conversations (\n    id SERIAL PRIMARY KEY,\n    sender_email TEXT,\n    message_content TEXT,\n    platform TEXT DEFAULT 'email',\n    received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n);",
+        "options": {}
+      },
+      "id": "04b5b951-75d0-44b7-831b-4d719f1bce44",
+      "name": "Save Raw Message to DB",
+      "type": "n8n-nodes-base.postgres",
+      "position": [
+        -1568,
+        -32
+      ],
+      "typeVersion": 2.6,
+      "credentials": {
+        "postgres": {
+          "id": "s8Y8fzxHnt0LT9R1",
+          "name": "Postgres account 2"
+        }
+      },
+      "notes": "Pehle raw message save karo PHIR AI agents chalao."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $env.GROQ_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "llama-3.3-70b-versatile"
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\":\"system\",\"content\":\"You are Agent A. Analyze the message and return ONLY valid JSON with: {summary, intent, objections, buying_signals, sentiment}. No extra text.\"},{\"role\":\"user\",\"content\":\"Message: {{ $json.content }}\"}]"
+            },
+            {
+              "name": "max_tokens",
+              "value": 500
+            },
+            {
+              "name": "temperature",
+              "value": 0.3
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8fc9ee9e-b3be-4bc2-9e01-6d1981436b4c",
+      "name": "Agent A — Understanding (Groq)",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        -1376,
+        -32
+      ],
+      "typeVersion": 4.4,
+      "notes": "Groq free API use ho rahi hai. GROQ_API_KEY n8n credentials mein set karo."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\nfor (const item of $input.all()) {\n  item.json.myNewField = 1;\n}\n\nreturn $input.all();"
+      },
+      "id": "cc78bb0b-e6e0-4600-9e9b-b0d0409c0ef6",
+      "name": "Parse Agent A Output",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        -1168,
+        -32
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $env.GROQ_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "llama-3.3-70b-versatile"
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\":\"system\",\"content\":\"You are Agent B - Lead Scorer. Return ONLY valid JSON: {score: 0-100, tier: 'hot|warm|cold', urgency: 'high|medium|low', reasoning: string}\"},{\"role\":\"user\",\"content\":\"Intent: {{ $json.intent }}, Signals: {{ $json.buying_signals }}, Sentiment: {{ $json.sentiment }}\"}]"
+            },
+            {
+              "name": "max_tokens",
+              "value": 300
+            },
+            {
+              "name": "temperature",
+              "value": 0.2
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4c378705-484b-408b-b1d2-69fe45db46a9",
+      "name": "Agent B — Lead Scoring (Groq)",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        -976,
+        -32
+      ],
+      "typeVersion": 4.4
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\nfor (const item of $input.all()) {\n  item.json.myNewField = 1;\n}\n\nreturn $input.all();"
+      },
+      "id": "af9e9fdd-5cda-468d-add3-9f7ab7226a5e",
+      "name": "Parse Agent B Output",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        -768,
+        -32
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $env.GROQ_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "llama-3.3-70b-versatile"
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\":\"system\",\"content\":\"You are Agent C - Strategy. Return ONLY valid JSON: {recommended_action: string, message_type: 'reply|follow_up|alert', send_now: boolean, wait_minutes: number, reasoning: string}\"},{\"role\":\"user\",\"content\":\"Score: {{ $json.lead_score.score }}, Tier: {{ $json.lead_score.tier }}, Urgency: {{ $json.lead_score.urgency }}, Intent: {{ $json.intent }}\"}]"
+            },
+            {
+              "name": "max_tokens",
+              "value": 300
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fdbcc054-9ec6-4c4e-9414-6241100feca8",
+      "name": "Agent C — Strategy (Groq)",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        -576,
+        -32
+      ],
+      "typeVersion": 4.4
+    },
+    {
+      "parameters": {},
+      "id": "3b1e0273-b6e4-4073-8dce-0594ce6a694d",
+      "name": "Parse Agent C Output",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        -368,
+        -32
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $env.GROQ_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "llama-3.3-70b-versatile"
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\":\"system\",\"content\":\"You are Agent D. Write a personalized reply in the same language as the customer. Return ONLY valid JSON: {draft_message: string, confidence: 0.0-1.0, tone_used: string}\"},{\"role\":\"user\",\"content\":\"Action: {{ $json.strategy.recommended_action }}, Customer message: {{ $json.original_message.content }}, Summary: {{ $json.summary }}\"}]"
+            },
+            {
+              "name": "max_tokens",
+              "value": 400
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4446192e-4870-4705-9ad3-c1ce9dbf7930",
+      "name": "Agent D — Personalization (Groq)",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        -176,
+        -32
+      ],
+      "typeVersion": 4.4
+    },
+    {
+      "parameters": {},
+      "id": "c8cade36-6e69-4de8-98db-bd855e887c99",
+      "name": "Parse Agent D + Build Final",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        32,
+        -32
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "output": "={{ $json.draft.confidence >= 0.85 && $json.lead_score.urgency !== 'high' ? 'auto_send' : $json.draft.confidence >= 0.65 ? 'suggest' : 'require_approval' }}"
+      },
+      "id": "3bc5cbf0-aa74-4cb9-90b7-ebd097b27bbc",
+      "name": "Decision Gate (Risk Check)",
+      "type": "n8n-nodes-base.switch",
+      "position": [
+        240,
+        -32
+      ],
+      "typeVersion": 3.4,
+      "notes": "Confidence >= 0.85 → AUTO SEND | 0.65-0.84 → SUGGEST | < 0.65 → APPROVAL"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "{{ $env.EVOLUTIO_API_URL }}/message/sendText/{{ $env.EVOLUTIO_INSTANCE }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "{{ $env.EVOLUTIO_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "number",
+              "value": "={{ $json.original_message.sender }}"
+            },
+            {
+              "name": "text",
+              "value": "={{ $json.draft.draft_message }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d04d48e1-c5cf-4245-a70b-af0363f1ef0c",
+      "name": "Auto Send via Evolutio",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        432,
+        -160
+      ],
+      "typeVersion": 4.4,
+      "notes": "Evolutio Evolution API se message bhejta hai."
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO approval_queue (sender, original_message, draft_message, confidence, lead_score, strategy, status, created_at) VALUES ('{{ $json.original_message.sender }}', '{{ $json.original_message.content }}', '{{ $json.draft.draft_message }}', {{ $json.draft.confidence }}, {{ $json.lead_score.score }}, '{{ $json.strategy.recommended_action }}', 'pending', NOW());",
+        "options": {}
+      },
+      "id": "805f07af-94eb-45c4-8c55-d531f6014575",
+      "name": "Save to Approval Queue",
+      "type": "n8n-nodes-base.postgres",
+      "position": [
+        432,
+        112
+      ],
+      "typeVersion": 2.6,
+      "credentials": {
+        "postgres": {
+          "id": "V1euCrSFoAAbs5zf",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO agent_outputs (sender, channel, agent_a_output, agent_b_output, agent_c_output, agent_d_output, final_decision, created_at) VALUES ('{{ $json.original_message.sender }}', '{{ $json.original_message.channel }}', '{{ JSON.stringify($json.summary) }}', '{{ JSON.stringify($json.lead_score) }}', '{{ JSON.stringify($json.strategy) }}', '{{ JSON.stringify($json.draft) }}', '{{ $json.decision }}', NOW());",
+        "options": {}
+      },
+      "id": "ae7abb84-a94b-48c4-b36a-67377f300401",
+      "name": "Log Agent Outputs",
+      "type": "n8n-nodes-base.postgres",
+      "position": [
+        640,
+        -32
+      ],
+      "typeVersion": 2.6,
+      "credentials": {
+        "postgres": {
+          "id": "V1euCrSFoAAbs5zf",
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "WhatsApp Webhook (Evolutio)": {
+      "main": [
+        [
+          {
+            "node": "Normalize Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Webhook (Gmail/IMAP)": {
+      "main": [
+        [
+          {
+            "node": "Normalize Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Message": {
+      "main": [
+        [
+          {
+            "node": "Save Raw Message to DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Raw Message to DB": {
+      "main": [
+        [
+          {
+            "node": "Agent A — Understanding (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent A — Understanding (Groq)": {
+      "main": [
+        [
+          {
+            "node": "Parse Agent A Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Agent A Output": {
+      "main": [
+        [
+          {
+            "node": "Agent B — Lead Scoring (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent B — Lead Scoring (Groq)": {
+      "main": [
+        [
+          {
+            "node": "Parse Agent B Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Agent B Output": {
+      "main": [
+        [
+          {
+            "node": "Agent C — Strategy (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent C — Strategy (Groq)": {
+      "main": [
+        [
+          {
+            "node": "Parse Agent C Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Agent C Output": {
+      "main": [
+        [
+          {
+            "node": "Agent D — Personalization (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent D — Personalization (Groq)": {
+      "main": [
+        [
+          {
+            "node": "Parse Agent D + Build Final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Agent D + Build Final": {
+      "main": [
+        [
+          {
+            "node": "Decision Gate (Risk Check)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision Gate (Risk Check)": {
+      "main": [
+        [
+          {
+            "node": "Auto Send via Evolutio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save to Approval Queue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save to Approval Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auto Send via Evolutio": {
+      "main": [
+        [
+          {
+            "node": "Log Agent Outputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Approval Queue": {
+      "main": [
+        [
+          {
+            "node": "Log Agent Outputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "30e47a3e-d68a-47cb-990f-ae06470b11ca",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "78cdaf44420c2944be80292f9cce6229cf807882e071c8e40d9b33956343676e"
+  },
+  "nodeGroups": [],
+  "id": "IWccFOzWohPMV8Rm",
+  "tags": []
+}
