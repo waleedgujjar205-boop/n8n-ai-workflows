@@ -15,3 +15,4 @@ Production-tested AI automation workflows built and deployed by **Muhammad Walee
 ## Portfolio & Links
 - **Portfolio:** https://waleed-nexus-flow.lovable.app/
 - **Note:** API keys, credentials, and private client infrastructure details are omitted for security.
+- Inbound AI Voice Appointment Booking Agent built with Vapi, n8n, Google Sheets / Data Tables, WhatsApp (Evolution/Green API), and Gmail for automated call handling, booking storage, and instant confirmations
