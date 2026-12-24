@@ -1,0 +1,188 @@
+{
+  "name": "Demo Vapi Inbound Booking",
+  "nodes": [
+    {
+      "id": "vapi-webhook",
+      "name": "Vapi Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vapi-booking",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "vapi-booking-demo"
+    },
+    {
+      "id": "booking-data",
+      "name": "Booking Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "tool_call_id",
+              "name": "tool_call_id",
+              "type": "string",
+              "value": "={{ $json.body.message.toolCallList[0].id }}"
+            },
+            {
+              "id": "name",
+              "name": "name",
+              "type": "string",
+              "value": "={{ (typeof $json.body.message.toolCallList[0].function.arguments === 'string' ? JSON.parse($json.body.message.toolCallList[0].function.arguments) : $json.body.message.toolCallList[0].function.arguments).name }}"
+            },
+            {
+              "id": "phone",
+              "name": "phone",
+              "type": "string",
+              "value": "={{ (typeof $json.body.message.toolCallList[0].function.arguments === 'string' ? JSON.parse($json.body.message.toolCallList[0].function.arguments) : $json.body.message.toolCallList[0].function.arguments).phone }}"
+            },
+            {
+              "id": "address",
+              "name": "address",
+              "type": "string",
+              "value": "={{ (typeof $json.body.message.toolCallList[0].function.arguments === 'string' ? JSON.parse($json.body.message.toolCallList[0].function.arguments) : $json.body.message.toolCallList[0].function.arguments).address }}"
+            },
+            {
+              "id": "problem",
+              "name": "problem",
+              "type": "string",
+              "value": "={{ (typeof $json.body.message.toolCallList[0].function.arguments === 'string' ? JSON.parse($json.body.message.toolCallList[0].function.arguments) : $json.body.message.toolCallList[0].function.arguments).problem }}"
+            },
+            {
+              "id": "preferred_time",
+              "name": "preferred_time",
+              "type": "string",
+              "value": "={{ (typeof $json.body.message.toolCallList[0].function.arguments === 'string' ? JSON.parse($json.body.message.toolCallList[0].function.arguments) : $json.body.message.toolCallList[0].function.arguments).preferred_time }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "save-booking",
+      "name": "Save Booking",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "reply-to-vapi",
+      "name": "Reply to Vapi",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ results: [ { toolCallId: $('Booking Data').item.json.tool_call_id, result: 'Booking request saved. Tell the caller the team will call back to confirm.' } ] }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "slack-alert",
+      "name": "Slack Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "text": "=New booking\nName: {{ $('Booking Data').item.json.name }}\nPhone: {{ $('Booking Data').item.json.phone }}\nAddress: {{ $('Booking Data').item.json.address }}\nProblem: {{ $('Booking Data').item.json.problem }}\nTime: {{ $('Booking Data').item.json.preferred_time }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Vapi Webhook": {
+      "main": [
+        [
+          {
+            "node": "Booking Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Booking Data": {
+      "main": [
+        [
+          {
+            "node": "Save Booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Booking": {
+      "main": [
+        [
+          {
+            "node": "Reply to Vapi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply to Vapi": {
+      "main": [
+        [
+          {
+            "node": "Slack Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
